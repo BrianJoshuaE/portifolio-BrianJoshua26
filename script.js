@@ -1,105 +1,74 @@
-// Minimal navigation and smooth scrolling behavior for the portfolio.
-const navLinks = document.querySelectorAll('nav a[href^="#"]');
-navLinks.forEach(link => {
-    link.addEventListener('click', event => {
-        event.preventDefault();
-        const targetId = link.getAttribute('href').slice(1);
-        const target = document.getElementById(targetId);
-        if (target) {
-            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-    });
-});
+// Highlight the menu link for the section on screen.
+const links = document.querySelectorAll('nav a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    links.forEach(link =>
+      link.classList.toggle('active', link.hash === '#' + entry.target.id));
+  });
+}, { rootMargin: '-40% 0px -55% 0px' });
+document.querySelectorAll('main section').forEach(s => observer.observe(s));
 
-// Typewriter introduction for the hero statement.
-const heroTypewriter = document.getElementById('hero-typewriter');
-const heroLines = [
-    'IT Student and Water Engineer crafting clean digital experiences with thoughtful UI, subtle motion,',
-    'and a calm visual palette.'
-];
-let lineIndex = 0;
-let charIndex = 0;
-let isTyping = true;
-let lineSpans = [];
-
-const typewriterLoop = () => {
-    const currentLine = heroLines[lineIndex];
-
-    if (isTyping) {
-        lineSpans[lineIndex].textContent = currentLine.slice(0, charIndex + 1);
-        charIndex += 1;
-
-        if (charIndex === currentLine.length) {
-            charIndex = 0;
-            lineIndex += 1;
-
-            if (lineIndex === heroLines.length) {
-                isTyping = false;
-                setTimeout(typewriterLoop, 1800);
-                return;
-            }
-        }
-    } else {
-        if (lineIndex > 0) {
-            lineIndex -= 1;
-            charIndex = heroLines[lineIndex].length;
-        }
-
-        lineSpans[lineIndex].textContent = heroLines[lineIndex].slice(0, charIndex - 1);
-        charIndex -= 1;
-
-        if (lineIndex === 0 && charIndex === 0) {
-            lineSpans.forEach(span => (span.textContent = ''));
-            isTyping = true;
-            lineIndex = 0;
-            setTimeout(typewriterLoop, 600);
-            return;
-        }
-    }
-
-    setTimeout(typewriterLoop, isTyping ? 50 : 35);
+// Terminal: visitors can type commands.
+const out = document.getElementById('out');
+const cmd = document.getElementById('cmd');
+const replies = {
+  'help': 'Commands: show profile, show skills, show projects, show contact, clear',
+  'show profile': 'IT student and water engineer\nUganda Christian University',
+  'show skills': 'HTML, CSS, JavaScript\nPython, Pandas, NumPy\nCisco IOS\nWater engineering',
+  'show projects': 'Portfolio website\nTask manager app',
+  'show contact': 'Email     bryanjelimu@gmail.com\nGitHub    BrianJoshuaE\nTelegram  Bryanz1'
 };
-
-window.addEventListener('load', () => {
-    if (!heroTypewriter) return;
-
-    heroTypewriter.innerHTML = '<span class="typewriter-line"></span><br><span class="typewriter-line"></span>';
-    lineSpans = Array.from(heroTypewriter.querySelectorAll('.typewriter-line'));
-    typewriterLoop();
+function run(text) {
+  const key = text.trim().toLowerCase();
+  if (!key) return;
+  if (key === 'clear') { out.textContent = ''; return; }
+  const reply = Object.hasOwn(replies, key) ? replies[key] : '% Unknown command. Type "help".';
+  out.append(`\n\nbrian# ${key}\n${reply}`);
+  out.scrollTop = out.scrollHeight;
+}
+cmd.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { run(cmd.value); cmd.value = ''; }
 });
+document.querySelectorAll('.chips button').forEach(b =>
+  b.addEventListener('click', () => run(b.textContent)));
 
-// Simple active link styling based on scroll position.
-const sections = document.querySelectorAll('main section[id]');
-const setActiveLink = () => {
-    const offset = window.scrollY + window.innerHeight / 3;
-    sections.forEach(section => {
-        const id = section.id;
-        const link = document.querySelector(`nav a[href="#${id}"]`);
-        if (link) {
-            const top = section.offsetTop;
-            const bottom = top + section.offsetHeight;
-            link.classList.toggle('active', offset >= top && offset < bottom);
-        }
+// Moving network of nodes behind the hero.
+const canvas = document.getElementById('net');
+const ctx = canvas.getContext('2d');
+let nodes = [];
+function resize() {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  nodes = Array.from({ length: Math.min(45, Math.floor(canvas.width / 22)) }, () => ({
+    x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+    dx: Math.random() * 0.4 - 0.2, dy: Math.random() * 0.4 - 0.2
+  }));
+  draw();
+}
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = ctx.strokeStyle = '#4cc9f0';
+  nodes.forEach((a, i) => {
+    ctx.fillRect(a.x - 2, a.y - 2, 4, 4);
+    nodes.slice(i + 1).forEach(b => {
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d > 130) return;
+      ctx.globalAlpha = 1 - d / 130;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.globalAlpha = 1;
     });
-};
-
-// Entrance animation: reveal sections when they scroll into view.
-const revealObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach(entry => {
-        if (entry.isIntersecting) {
-            entry.target.classList.add('visible');
-            observer.unobserve(entry.target);
-        }
-    });
-}, {
-    root: null,
-    threshold: 0.18,
-    rootMargin: '0px 0px -10% 0px'
-});
-
-document.querySelectorAll('main .section').forEach(section => {
-    revealObserver.observe(section);
-});
-
-window.addEventListener('scroll', setActiveLink, { passive: true });
-window.addEventListener('load', setActiveLink);
+  });
+}
+function animate() {
+  nodes.forEach(n => {
+    n.x += n.dx; n.y += n.dy;
+    if (n.x < 0 || n.x > canvas.width) n.dx *= -1;
+    if (n.y < 0 || n.y > canvas.height) n.dy *= -1;
+  });
+  draw();
+  requestAnimationFrame(animate);
+}
+window.addEventListener('resize', resize);
+resize();
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) animate();
